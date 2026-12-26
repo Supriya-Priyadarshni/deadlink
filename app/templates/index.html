@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% block title %}DeadLink{% endblock %}
+{% block body %}
+<h1>Sites</h1>
+<div class="card">
+  {% if error %}<div class="error">{{ error }}</div>{% endif %}
+  <form method="post" action="/sites" class="add">
+    <div><label for="url">Website URL</label><input id="url" name="url" placeholder="https://example.com" value="{{ form.url or '' }}" required></div>
+    <div><label for="name">Name (optional)</label><input id="name" name="name" value="{{ form.name or '' }}"></div>
+    <div><label for="iv">Check every (min)</label><input id="iv" name="check_interval_minutes" type="number" min="{{ min_interval }}" value="{{ form.interval or 60 }}"></div>
+    <button class="primary">Add &amp; crawl</button>
+  </form>
+</div>
+<h2>Monitored sites</h2>
+{% if rows %}
+<table><tr><th>Site</th><th>Status</th><th class="num">Links</th><th class="num">Healthy</th><th class="num">Broken</th><th class="num">Uptime 30d</th><th>Last check</th></tr>
+{% for r in rows %}{% set s = r.summary %}
+<tr><td><a href="/sites/{{ r.site.id }}"><b>{{ r.site.name }}</b></a>{% if not r.site.is_active %} <span class="pill none">paused</span>{% endif %}<br><span class="muted mono">{{ r.site.url }}</span></td>
+<td>{% if s.total_links == 0 %}<span class="pill none">crawling…</span>{% elif s.last_checked_at is none %}<span class="pill none">not checked</span>{% elif s.bad %}<span class="pill broken">{{ s.bad }} broken</span>{% else %}<span class="pill ok">all good</span>{% endif %}</td>
+<td class="num">{{ s.total_links }}</td><td class="num">{{ s.ok + s.redirect }}</td><td class="num">{{ s.bad }}</td>
+<td class="num">{% if r.uptime.uptime_pct is none %}-{% else %}{{ r.uptime.uptime_pct }}%{% endif %}</td><td>{{ s.last_checked_at | ago }}</td></tr>
+{% endfor %}</table>
+{% else %}<p class="muted">No sites yet. Add one above: DeadLink crawls it, checks every internal link, and emails you when something newly breaks.</p>{% endif %}
+{% endblock %}

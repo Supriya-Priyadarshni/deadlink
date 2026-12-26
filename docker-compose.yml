@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: deadlink
+      POSTGRES_PASSWORD: deadlink
+      POSTGRES_DB: deadlink
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    ports: ["127.0.0.1:15432:5432"]          # remove in production; handy for running the test-suite locally
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U deadlink -d deadlink"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  mailpit:                         # catches alert emails in development: http://localhost:8025
+    image: axllent/mailpit:latest
+    ports: ["127.0.0.1:8025:8025"]
+
+  app:
+    build: .
+    depends_on:
+      db: { condition: service_healthy }
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://deadlink:deadlink@db:5432/deadlink
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_SECURITY: none
+    ports: ["127.0.0.1:8000:8000"]
+    restart: unless-stopped
+
+volumes:
+  pgdata:

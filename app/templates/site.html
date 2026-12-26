@@ -1,0 +1,40 @@
+{% extends "base.html" %}{% block title %}{{ site.name }} · DeadLink{% endblock %}
+{% block body %}
+<p><a href="/">← All sites</a></p>
+<div class="row"><div><h1>{{ site.name }}{% if not site.is_active %} <span class="pill none">paused</span>{% endif %}</h1>
+<div class="muted mono">{{ site.url }}</div>
+<div class="muted">every {{ site.check_interval_minutes }} min{% if next_check %} · next check {{ next_check | fmt }}{% endif %} · last check {{ summary.last_checked_at | ago }}</div></div>
+<div class="actions">
+<form class="inline" method="post" action="/sites/{{ site.id }}/check"><button class="primary">Check now</button></form>
+<form class="inline" method="post" action="/sites/{{ site.id }}/crawl"><button>Re-crawl</button></form>
+<form class="inline" method="post" action="/sites/{{ site.id }}/toggle"><button>{{ 'Resume' if not site.is_active else 'Pause' }}</button></form>
+<form class="inline" method="post" action="/sites/{{ site.id }}/delete" onsubmit="return confirm('Delete this site and its history?')"><button class="danger">Delete</button></form></div></div>
+
+<div class="tiles">
+<div class="tile"><b>{{ summary.total_links }}</b><span>links found</span></div>
+<div class="tile good"><b>{{ summary.ok }}</b><span>ok</span></div>
+<div class="tile"><b>{{ summary.redirect }}</b><span>redirects</span></div>
+<div class="tile {{ 'bad' if summary.bad else '' }}"><b>{{ summary.bad }}</b><span>broken / down</span></div>
+<div class="tile"><b>{% if uptime.uptime_pct is none %}-{% else %}{{ uptime.uptime_pct }}%{% endif %}</b><span>uptime, 30 days</span></div>
+<div class="tile"><b>{% if uptime.avg_response_ms is none %}-{% else %}{{ uptime.avg_response_ms | round(0) | int }} ms{% endif %}</b><span>avg response</span></div>
+</div>
+
+<h2>Broken links ({{ broken | length }})</h2>
+{% if broken %}<table><tr><th>Link</th><th>Result</th><th>Broken since</th><th>Found on</th></tr>
+{% for b in broken %}<tr><td><a class="mono" href="/links/{{ b.id }}">{{ b.url }}</a>{% if b.error_detail %}<br><span class="muted">{{ b.error_detail }}</span>{% endif %}</td>
+<td><span class="pill {{ b.result }}">{{ b.status_code or b.result }}</span></td><td>{{ b.broken_since | fmt }}<br><span class="muted">{{ b.broken_since | ago }}</span></td>
+<td class="mono">{{ b.source_page or '-' }}</td></tr>{% endfor %}</table>
+{% else %}<p class="muted">{{ 'Nothing is broken. 🎉' if summary.last_checked_at else 'No checks have run yet.' }}</p>{% endif %}
+
+{% if bars %}<h2>Uptime by day</h2><div class="card"><svg class="bars" viewBox="0 0 560 70" width="100%" height="70" preserveAspectRatio="xMinYMid meet" role="img" aria-label="Daily uptime">
+{% for b in bars %}<rect class="{{ b.cls }}" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="2"><title>{{ b.day }}: {{ b.pct }}% of {{ b.checks }} checks</title></rect>{% endfor %}</svg></div>{% endif %}
+
+<h2>All links ({{ total }})</h2>
+<div class="chips">{% for key, label in [(none,'All'),('bad','Broken'),('ok','OK'),('redirect','Redirect'),('unchecked','Unchecked')] %}<a class="{{ 'on' if status == key else '' }}" href="/sites/{{ site.id }}{{ '?status=' ~ key if key else '' }}">{{ label }}</a>{% endfor %}</div><br>
+<table><tr><th>Link</th><th>Result</th><th class="num">ms</th><th>Checked</th><th>Found on</th></tr>
+{% for l in links %}<tr><td><a class="mono" href="/links/{{ l.id }}">{{ l.url }}</a></td>
+<td>{% if l.result %}<span class="pill {{ l.result }}">{{ l.status_code or l.result }}</span>{% else %}<span class="pill none">-</span>{% endif %}</td>
+<td class="num">{{ l.response_ms if l.response_ms is not none else '-' }}</td><td>{{ l.checked_at | ago }}</td><td class="mono">{{ l.source_page or '-' }}</td></tr>
+{% else %}<tr><td colspan="5" class="muted">No links.</td></tr>{% endfor %}</table>
+{% if pages > 1 %}<div class="pager">{% if page > 1 %}<a href="?{{ 'status=' ~ status ~ '&' if status }}page={{ page - 1 }}">← Prev</a>{% endif %}<span class="muted">Page {{ page }} of {{ pages }}</span>{% if page < pages %}<a href="?{{ 'status=' ~ status ~ '&' if status }}page={{ page + 1 }}">Next →</a>{% endif %}</div>{% endif %}
+{% endblock %}
